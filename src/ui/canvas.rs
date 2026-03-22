@@ -71,9 +71,10 @@ pub fn show_canvas(
     for edge in &edges {
         if let (Some(from), Some(to)) = (graph.nodes.get(&edge.from), graph.nodes.get(&edge.to)) {
             let from_screen = origin + to_vec(canvas.to_screen(from.pos)) + Vec2::new(NODE_WIDTH * canvas.zoom, NODE_HEIGHT * canvas.zoom * 0.5);
-            let to_screen = origin + to_vec(canvas.to_screen(to.pos));
+            let to_screen = origin + to_vec(canvas.to_screen(to.pos))
+                + Vec2::new(0.0, NODE_HEIGHT * canvas.zoom * 0.5);
 
-            draw_bezier(&painter, from_screen, to_screen, Color32::from_rgb(180, 180, 200));
+            draw_bezier(&painter, from_screen, to_screen, Color32::from_rgb(180, 180, 200), true);
 
             // Shape label at midpoint
             if let Some(shape) = &from.inferred_shape {
@@ -171,7 +172,7 @@ pub fn show_canvas(
     // Draw in-progress connection line
     if let Some((_, from_pos)) = canvas.connecting {
         if let Some(cursor) = ui.input(|i| i.pointer.hover_pos()) {
-            draw_bezier(&painter, from_pos, cursor, Color32::from_rgb(255, 220, 100));
+            draw_bezier(&painter, from_pos, cursor, Color32::from_rgb(255, 220, 100), false);
         }
         // Cancel with Escape
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -210,7 +211,7 @@ fn draw_grid(painter: &Painter, rect: Rect, canvas: &CanvasState) {
     }
 }
 
-fn draw_bezier(painter: &Painter, from: Pos2, to: Pos2, color: Color32) {
+fn draw_bezier(painter: &Painter, from: Pos2, to: Pos2, color: Color32, arrowhead: bool) {
     let dx = (to.x - from.x).abs().max(80.0);
     let cp1 = Pos2::new(from.x + dx * 0.5, from.y);
     let cp2 = Pos2::new(to.x - dx * 0.5, to.y);
@@ -225,6 +226,25 @@ fn draw_bezier(painter: &Painter, from: Pos2, to: Pos2, color: Color32) {
     }
     for i in 0..STEPS {
         painter.line_segment([points[i], points[i + 1]], Stroke::new(1.5, color));
+    }
+
+    if arrowhead {
+        let tip = points[STEPS];
+        let prev = points[STEPS - 1];
+        let d = tip - prev;
+        let len = d.length().max(0.001);
+        let dir = d / len;
+        let perp = Vec2::new(-dir.y, dir.x);
+        let alen = 10.0;
+        let awidth = 5.0;
+        painter.line_segment(
+            [tip, tip - dir * alen + perp * awidth],
+            Stroke::new(1.5, color),
+        );
+        painter.line_segment(
+            [tip, tip - dir * alen - perp * awidth],
+            Stroke::new(1.5, color),
+        );
     }
 }
 
